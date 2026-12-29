@@ -211,16 +211,19 @@ class DeviceCard(QFrame):
 
 
 class TempChartWidget(QWidget):
-    """Biểu đồ nhiệt độ thời gian thực (20°C - 50°C) giống khung THỜI TIẾT mẫu."""
+    """Biểu đồ nhiệt độ thời gian thực của 2 phòng (20°C - 50°C)."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(280, 270)
-        self.values = [29.4, 29.8, 29.5, 30.1, 29.9, 30.4, 30.2, 29.7, 30.0, 30.5, 30.1, 29.8]
+        self.values_living = [29.4, 29.8, 29.5, 30.1, 29.9, 30.4, 30.2, 29.7, 30.0, 30.5, 30.1, 29.8]
+        self.values_bed    = [27.2, 27.5, 27.1, 27.8, 27.6, 28.0, 27.9, 27.4, 27.7, 28.1, 27.6, 27.3]
 
-    def add_point(self, val: float):
-        self.values.append(val)
-        if len(self.values) > 18:
-            self.values.pop(0)
+    def add_point(self, t_living: float, t_bed: float):
+        self.values_living.append(t_living)
+        self.values_bed.append(t_bed)
+        if len(self.values_living) > 18:
+            self.values_living.pop(0)
+            self.values_bed.pop(0)
         self.update()
 
     def paintEvent(self, event):
@@ -230,10 +233,22 @@ class TempChartWidget(QWidget):
         w, h = float(self.width()), float(self.height())
         p.fillRect(QRectF(0, 0, w, h), QColor("#FFFFFF"))
 
-        left, right, top, bottom = 44.0, 18.0, 18.0, 24.0
+        left, right, top, bottom = 44.0, 18.0, 28.0, 26.0
         cw = w - left - right
         ch = h - top - bottom
         y_min, y_max = 20.0, 50.0
+
+        # Chú thích màu (Legend)
+        p.setFont(QFont("Segoe UI", 8, QFont.Bold))
+        p.setPen(QPen(QColor("#EF4444"), 2.5))
+        p.drawLine(QPointF(left + 4, 12), QPointF(left + 20, 12))
+        p.setPen(QPen(QColor("#1E293B"), 1.0))
+        p.drawText(QRectF(left + 24, 4, 85, 16), Qt.AlignVCenter, "Phòng khách")
+
+        p.setPen(QPen(QColor("#0284C7"), 2.5))
+        p.drawLine(QPointF(left + 115, 12), QPointF(left + 131, 12))
+        p.setPen(QPen(QColor("#1E293B"), 1.0))
+        p.drawText(QRectF(left + 135, 4, 85, 16), Qt.AlignVCenter, "Phòng ngủ")
 
         # Lưới ngang và nhãn trục Y
         p.setFont(QFont("Segoe UI", 8))
@@ -246,16 +261,21 @@ class TempChartWidget(QWidget):
             p.setPen(QPen(QColor("#475569"), 1.0))
             p.drawText(QRectF(2, y - 8, left - 6, 16), Qt.AlignRight | Qt.AlignVCenter, f"{temp}°C")
 
-        # Trục tọa độ
+        # Trục tọa độ và nhãn trục X
         p.setPen(QPen(QColor("#334155"), 1.6))
         p.drawLine(QPointF(left, top), QPointF(left, top + ch))
         p.drawLine(QPointF(left, top + ch), QPointF(w - right, top + ch))
 
-        # Đường đồ thị nhiệt độ màu đỏ
-        if len(self.values) >= 2:
-            step_x = cw / (len(self.values) - 1)
+        p.setFont(QFont("Segoe UI", 7))
+        p.setPen(QPen(QColor("#64748B"), 1.0))
+        p.drawText(QRectF(left, top + ch + 4, cw, 16), Qt.AlignCenter, "Thời gian (cập nhật mỗi 1,5 giây)")
+
+        def draw_series(vals, line_color, fill_alpha, label_offset_y):
+            if len(vals) < 2:
+                return
+            step_x = cw / (len(vals) - 1)
             pts = []
-            for idx, v in enumerate(self.values):
+            for idx, v in enumerate(vals):
                 clamped = max(y_min, min(y_max, v))
                 px = left + idx * step_x
                 py = top + ch * (1.0 - (clamped - y_min) / (y_max - y_min))
@@ -267,28 +287,32 @@ class TempChartWidget(QWidget):
                 area.lineTo(pt)
             area.lineTo(pts[-1].x(), top + ch)
             area.closeSubpath()
+            c_fill = QColor(line_color)
+            c_fill.setAlpha(fill_alpha)
             p.setPen(Qt.NoPen)
-            p.setBrush(QBrush(QColor(239, 68, 68, 35)))
+            p.setBrush(QBrush(c_fill))
             p.drawPath(area)
 
-            line = QPainterPath()
-            line.moveTo(pts[0])
+            path = QPainterPath()
+            path.moveTo(pts[0])
             for pt in pts[1:]:
-                line.lineTo(pt)
-            p.setPen(QPen(QColor("#EF4444"), 2.2))
+                path.lineTo(pt)
+            p.setPen(QPen(QColor(line_color), 2.2))
             p.setBrush(Qt.NoBrush)
-            p.drawPath(line)
+            p.drawPath(path)
 
             last_pt = pts[-1]
-            p.setBrush(QBrush(QColor("#DC2626")))
+            p.setBrush(QBrush(QColor(line_color)))
             p.drawEllipse(QRectF(last_pt.x() - 3.5, last_pt.y() - 3.5, 7.0, 7.0))
             p.setFont(QFont("Segoe UI", 8, QFont.Bold))
             p.drawText(
-                QRectF(last_pt.x() - 42, last_pt.y() - 22, 46, 16),
-                Qt.AlignRight, f"{self.values[-1]:.1f}°C"
+                QRectF(last_pt.x() - 44, last_pt.y() + label_offset_y, 46, 15),
+                Qt.AlignRight, f"{vals[-1]:.1f}°C"
             )
-        p.end()
 
+        draw_series(self.values_living, "#EF4444", 30, -19)
+        draw_series(self.values_bed, "#0284C7", 20, 6)
+        p.end()
 
 class SmartHomeApp(QMainWindow):
     def __init__(self):
@@ -549,7 +573,7 @@ class SmartHomeApp(QMainWindow):
         self.lcd_h1.display(f"{h1:.1f}")
         self.lcd_t2.display(f"{t2:.1f}")
         self.lcd_h2.display(f"{h2:.1f}")
-        self.chart.add_point(t1)
+        self.chart.add_point(t1, t2)
 
 
 if __name__ == "__main__":
