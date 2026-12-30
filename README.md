@@ -1,9 +1,22 @@
-# Giao diện điều khiển 4 thiết bị IoT (PyQt5)
+# Hệ thống giám sát và điều khiển nhà kính thông minh (PyQt5)
+
+Bài tập Giao diện người dùng, môn Cơ sở và ứng dụng IoT (ITFA436064)
 Sinh viên: Mai Đăng Huy - 24119136
 
-- Bật/tắt đèn phòng khách, quạt, đèn phòng ngủ, máy lạnh
-- Hiển thị nhiệt độ, độ ẩm và biểu đồ 2 phòng (dữ liệu mô phỏng)
+## Chức năng
+
+- Bật/tắt 4 thiết bị: máy bơm tưới, phun sương, đèn quang hợp, quạt thông gió
+- Nút bật tất cả và tắt tất cả
+- Hiển thị nhiệt độ, độ ẩm không khí, độ ẩm đất và ánh sáng
+- Biểu đồ độ ẩm không khí và độ ẩm đất, cập nhật mỗi 1,5 giây
+
+Dữ liệu cảm biến là **mô phỏng**, thay đổi theo trạng thái thiết bị.
 
 ## Cách chạy
+
+```
 pip install PyQt5
-python main.py
+python SmartGreenhouse.py
+```
+
+Để file `logo_ute.png` cùng thư mục với `SmartGreenhouse.py`.
